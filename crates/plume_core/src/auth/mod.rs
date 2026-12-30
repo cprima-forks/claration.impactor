@@ -12,6 +12,20 @@ use crate::{Error, client};
 
 const GSA_ENDPOINT: &str = "https://gsa.apple.com/grandslam/GsService2";
 
+#[cfg(test)]
+thread_local! {
+    /// Lets a test send the sign-in requests to a local mock instead of Apple.
+    static TEST_GSA_ENDPOINT: std::cell::RefCell<Option<String>> = Default::default();
+}
+
+fn gsa_endpoint() -> String {
+    #[cfg(test)]
+    if let Some(url) = TEST_GSA_ENDPOINT.with(|u| u.borrow().clone()) {
+        return url;
+    }
+    GSA_ENDPOINT.to_string()
+}
+
 #[derive(Debug, Clone)]
 pub struct Account {
     pub anisette: Arc<Mutex<AnisetteData>>,

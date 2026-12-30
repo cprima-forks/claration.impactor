@@ -11,7 +11,7 @@ use sha2::Sha256;
 
 use crate::auth::account::{check_error, parse_response};
 use crate::auth::{
-    Account, AppToken, AuthTokenRequest, AuthTokenRequestBody, GSA_ENDPOINT, RequestHeader,
+    Account, AppToken, AuthTokenRequest, AuthTokenRequestBody, RequestHeader, gsa_endpoint,
 };
 
 impl Account {
@@ -41,6 +41,7 @@ impl Account {
             "X-MMe-Client-Info",
             HeaderValue::from_str(&valid_anisette.get_header("x-mme-client-info")?).unwrap(),
         );
+        super::add_app_identity(&mut gsa_headers);
 
         let header = RequestHeader {
             version: "1.0.1".to_string(),
@@ -66,7 +67,7 @@ impl Account {
 
         let res = self
             .client
-            .post(GSA_ENDPOINT)
+            .post(gsa_endpoint())
             .headers(gsa_headers.clone())
             .body(buffer)
             .send()

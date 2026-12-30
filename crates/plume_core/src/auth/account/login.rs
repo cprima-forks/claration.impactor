@@ -9,9 +9,9 @@ use crate::Error;
 use crate::auth::account::{check_error, parse_response};
 use crate::auth::anisette_data::AnisetteData;
 use crate::auth::{
-    Account, ChallengeRequest, ChallengeRequestBody, GSA_ENDPOINT, InitRequest, InitRequestBody,
+    Account, ChallengeRequest, ChallengeRequestBody, InitRequest, InitRequestBody,
     LoginState, RequestHeader, TrustedPhoneNumber, TwoFactorAction, TwoFactorMethod,
-    TwoFactorRequest,
+    TwoFactorRequest, gsa_endpoint,
 };
 
 #[macro_export]
@@ -168,6 +168,7 @@ impl Account {
             "X-MMe-Client-Info",
             HeaderValue::from_str(&anisette.get_header("x-mme-client-info")?).unwrap(),
         );
+        super::add_app_identity(&mut gsa_headers);
 
         let header = RequestHeader {
             version: "1.0.1".to_string(),
@@ -190,7 +191,7 @@ impl Account {
 
         let res = self
             .client
-            .post(GSA_ENDPOINT)
+            .post(gsa_endpoint())
             .headers(gsa_headers.clone())
             .body(buffer)
             .send()
@@ -198,8 +199,10 @@ impl Account {
 
         // Diagnostics only: no bodies, credentials or tokens.
         log::info!(
-            "GSA request: X-MMe-Client-Info={:?}",
-            gsa_headers.get("X-MMe-Client-Info")
+            "GSA request: X-MMe-Client-Info={:?} app={:?} bundle={:?}",
+            gsa_headers.get("X-MMe-Client-Info"),
+            gsa_headers.get("X-Apple-Client-App-Name"),
+            gsa_headers.get("X-Apple-I-Client-Bundle-Id")
         );
         if let Ok(r) = &res {
             log::info!(
@@ -251,7 +254,7 @@ impl Account {
 
         let res = self
             .client
-            .post(GSA_ENDPOINT)
+            .post(gsa_endpoint())
             .headers(gsa_headers)
             .body(buffer)
             .send()
