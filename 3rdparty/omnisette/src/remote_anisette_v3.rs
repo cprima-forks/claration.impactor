@@ -177,6 +177,12 @@ impl AnisetteData {
     }
 }
 
+/// Placeholder serial number, not a real computer: the fourth character of a
+/// real 12-character serial is a letter. Apple is reported to refuse most new
+/// registrations made without one (-29004 at sign-in). Other sideloading tools
+/// send the same value.
+const SET_UP_SERIAL: &str = "C02000000000";
+
 /// Used for the helper server and for Apple's registration requests.
 /// Certificates and host names are checked; Apple's sign-in server uses Apple's
 /// own root certificate, which is therefore trusted in addition.
@@ -221,6 +227,8 @@ impl AnisetteClient {
             .header("X-Apple-I-Client-Time", dt.format("%+").to_string())
             .header("X-Apple-I-TimeZone", "UTC")
             .header("X-Apple-Locale", "en_US")
+            // Only the requests that register this "device" pass through here.
+            .header("X-Apple-I-SRL-NO", SET_UP_SERIAL)
     }
 
     pub async fn get_headers(&self, state: &AnisetteState) -> Result<AnisetteData, AnisetteError> {
@@ -567,6 +575,40 @@ mod tests {
             println!("{url} refused: {text}");
             assert!(text.contains("certificate") || text.contains("cert"), "{text}");
         }
+    }
+
+    #[test]
+    fn setup_serial_goes_into_registration_only() {
+        use super::{AnisetteClient, AnisetteClientInfo, AnisetteData, AnisetteState};
+
+        let client = AnisetteClient {
+            client_info: AnisetteClientInfo {
+                client_info: "<Test>".to_string(),
+                user_agent: "test".to_string(),
+            },
+            url: "http://localhost".to_string(),
+        };
+        let registration = client
+            .build_apple_request(
+                &AnisetteState::new(),
+                reqwest::Client::new().post("http://localhost"),
+                "<Test>",
+            )
+            .build()
+            .unwrap();
+        assert_eq!(registration.headers()["X-Apple-I-SRL-NO"], "C02000000000");
+
+        // The sign-in keeps the configured value, "0" by default.
+        let sign_in = AnisetteData {
+            machine_id: String::new(),
+            one_time_password: String::new(),
+            routing_info: String::new(),
+            device_description: String::new(),
+            local_user_id: String::new(),
+            device_unique_identifier: String::new(),
+        }
+        .get_headers("0".to_string());
+        assert_eq!(sign_in["X-Apple-I-SRL-NO"], "0");
     }
 
     #[tokio::test]
