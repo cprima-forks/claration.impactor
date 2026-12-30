@@ -177,10 +177,15 @@ impl AnisetteData {
     }
 }
 
+/// Used for the helper server and for Apple's registration requests.
+/// Certificates and host names are checked; Apple's sign-in server uses Apple's
+/// own root certificate, which is therefore trusted in addition.
 fn make_reqwest() -> Result<Client, AnisetteError> {
+    const APPLE_ROOT: &[u8] = include_bytes!("../../../crates/plume_core/src/apple_root.der");
+
     Ok(ClientBuilder::new()
+        .add_root_certificate(reqwest::Certificate::from_der(APPLE_ROOT)?)
         .http1_title_case_headers()
-        .danger_accept_invalid_certs(true) // TODO: pin the apple certificate
         .build()?)
 }
 
@@ -534,6 +539,35 @@ mod tests {
     use crate::remote_anisette_v3::RemoteAnisetteProviderV3;
     use crate::{AnisetteError, DEFAULT_ANISETTE_URL_V3};
     use log::info;
+
+    /// Needs the network. Sends no account data.
+    #[tokio::test]
+    #[ignore]
+    async fn certificate_checks_are_enforced() {
+        let client = super::make_reqwest().unwrap();
+
+        // Controls first, so a refusal below cannot be a missing network.
+        for url in [
+            "https://badssl.com/",
+            "https://mac-ani.jkcoxson.com/v3/client_info",
+            "https://gsa.apple.com/grandslam/GsService2/lookup",
+        ] {
+            let result = client.get(url).send().await;
+            assert!(result.is_ok(), "{url} was refused: {result:?}");
+        }
+
+        for url in [
+            "https://self-signed.badssl.com/",
+            "https://expired.badssl.com/",
+            "https://wrong.host.badssl.com/",
+            "https://untrusted-root.badssl.com/",
+        ] {
+            let error = client.get(url).send().await.expect_err(url);
+            let text = format!("{error:?}").to_lowercase();
+            println!("{url} refused: {text}");
+            assert!(text.contains("certificate") || text.contains("cert"), "{text}");
+        }
+    }
 
     #[tokio::test]
     async fn fetch_anisette_remote_v3() -> Result<(), AnisetteError> {
