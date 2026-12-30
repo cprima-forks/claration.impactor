@@ -196,6 +196,19 @@ impl Account {
             .send()
             .await;
 
+        // Diagnostics only: no bodies, credentials or tokens.
+        log::info!(
+            "GSA request: X-MMe-Client-Info={:?}",
+            gsa_headers.get("X-MMe-Client-Info")
+        );
+        if let Ok(r) = &res {
+            log::info!(
+                "GSA response: status={} server={:?}",
+                r.status(),
+                r.headers().get("server")
+            );
+        }
+
         let res = parse_response(res).await?;
         check_error(&res)?;
 
