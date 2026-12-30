@@ -188,12 +188,14 @@ impl AnisetteClient {
     pub async fn new(url: String) -> Result<AnisetteClient, AnisetteError> {
         let path = format!("{}/v3/client_info", url);
         let http_client = make_reqwest()?;
-        let client_info = http_client
+        let mut client_info = http_client
             .get(path)
             .send()
             .await?
             .json::<AnisetteClientInfo>()
             .await?;
+        // Apple's sign-in endpoint is reported to answer 503 to "macOS;".
+        client_info.client_info = client_info.client_info.replace("<macOS;", "<Mac OS X;");
         Ok(AnisetteClient { client_info, url })
     }
 
