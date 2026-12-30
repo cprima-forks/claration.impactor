@@ -42,3 +42,37 @@ What the server does with the data, and how long it keeps it, is unknown.
 
 `%APPDATA%\PlumeImpactor\state.plist`. The registration made before the serial number change is kept beside it as
 `state.plist.no-serial`. To go back, delete `state.plist` and rename that file to `state.plist`.
+
+## Known-working revision
+
+Tag `greenroom-working-2026-12-30` (commit f44f06b). On 2026-12-30 a build of it on Windows signed in with a free
+Apple account (second try, with an SMS code), registered an iPhone, and signed a test app that then ran on that phone.
+
+Build, checked from a fresh download of the tag (Rust 1.99.1, about 33 minutes on our PC):
+
+```
+cargo build --release -p plumesign
+```
+
+On Windows `dlltool.exe` must be on the PATH (here: `C:\ProgramData\mingw64\mingw64\bin`), otherwise the build stops
+with "error calling dlltool". The program is then `target\release\plumesign.exe`.
+
+Commands that worked:
+
+```
+plumesign account login -u <Apple account>
+plumesign account register-device --udid <phone number> --name "<name>"
+plumesign sign --package <app.ipa> --apple-id --output <signed.ipa>
+```
+
+Tests: `cargo test -p plume_core --features tweaks --lib auth` passes (2 tests).
+`cargo test -p omnisette --lib` does not compile (2 errors in test code); not looked into.
+
+## Known limits of the working revision
+
+- `plumesign sign --register-and-install --udid <phone number>` ends with "Device ID ... not found" on our PC although
+  other tools see the phone. Cause unknown. We install the signed file with another tool.
+- The signature of a free account ends after 7 days. Sign again before then.
+- The signed app's identifier gets the account's team number appended.
+- The sign-in and the signing key are kept in the registration file named above, not in a protected store.
+
